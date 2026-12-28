@@ -1,0 +1,175 @@
+name: trial build
+
+# A trial: builds, tests and measures one GCC. It publishes no release; the
+# results are artifacts that GitHub deletes after two weeks.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial
+
+env:
+  GCC_BUILD: gcc-16.2.0
+  MOLD_BUILD: mold-3.1.0
+
+jobs:
+  # The exact sources, checked, kept beside the compilers built from them.
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          scripts/fetch.sh "$GCC_BUILD" sources
+          scripts/fetch.sh "$MOLD_BUILD" sources
+          git archive --format=tar.gz --prefix=gcc-builds/ -o sources/gcc-builds-scripts.tar.gz HEAD
+          ls -l sources
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources
+          path: sources
+          compression-level: 0
+          retention-days: 14
+
+  gcc:
+    needs: sources
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      # The build ends by itself 25 minutes before GitHub would stop the job.
+      - run: echo "DEADLINE=$(($(date +%s) + 335 * 60))" >>"$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
+          path: sources
+      - name: machine
+        run: |
+          lscpu | head -20
+          free -m
+          df -h
+      - run: docker build -t gcc-builds-env .
+      - name: build
+        run: |
+          mkdir -p out build pkg
+          docker run --rm -e DEADLINE -e GCC_BUILD -e COMMIT="$GITHUB_SHA" \
+            -v "$PWD:/repo:ro" -v "$PWD/sources:/src:ro" \
+            -v "$PWD/build:/build" -v "$PWD/pkg:/pkg" -v "$PWD/out:/out" \
+            gcc-builds-env /repo/scripts/build.sh
+      - name: times
+        if: always()
+        run: |
+          docker run --rm -v "$PWD/out:/out" gcc-builds-env chown -R "$(id -u)" /out
+          {
+            echo "### ${{ matrix.arch }}: $(lscpu | sed -n 's/^Model name: *//p')"
+            echo; echo '```'
+            echo "step / seconds / CPU seconds (user system) / status / MiB free"
+            cat out/logs/steps.tsv || true
+            echo; echo "GCC stages: start / stage / MiB free"
+            cat out/logs/stages.tsv || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          xz -T0 out/logs/*.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: logs-${{ matrix.arch }}
+          path: out/logs
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gcc-${{ matrix.arch }}
+          path: out/*.tar.gz*
+          compression-level: 0
+          retention-days: 14
+
+  mold:
+    needs: sources
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
+          path: sources
+      - run: |
+          mkdir out
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/sources:/src:ro" -v "$PWD/out:/out" \
+            rust:1.97.1-trixie@sha256:b1b3c9c0d921d7fa0a6d1f9ec7e4eab87f8c8ec97644c3d791450f131dec813f \
+            /repo/scripts/mold.sh
+          tar -C out -czf mold.tar.gz mold
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mold-${{ matrix.arch }}
+          path: mold.tar.gz
+          compression-level: 0
+          retention-days: 14
+
+  # One machine per job; only numbers from the same job are compared.
+  test:
+    needs: [gcc, mold]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+        what: [systems, compile, link, run]
+        include:
+          - { arch: amd64, runner: ubuntu-24.04, images: 'debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 archlinux:base' }
+          # Arch Linux has no arm64 image.
+          - { arch: arm64, runner: ubuntu-24.04-arm, images: 'debian:12 debian:13 ubuntu:22.04 ubuntu:24.04' }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gcc-${{ matrix.arch }}
+          path: gcc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mold-${{ matrix.arch }}
+          path: mold
+      - run: |
+          (cd gcc && sha256sum -c ./*.sha256)
+          tar -xzf gcc/*.tar.gz
+          tar -xzf mold/mold.tar.gz -C mold
+          du -sh pkg gcc/*.tar.gz
+          lscpu | grep 'Model name'
+      - if: matrix.what == 'systems'
+        run: tests/systems.sh pkg mold/mold ${{ matrix.images }} | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: matrix.what != 'systems'
+        run: |
+          mkdir results
+          docker build -q -t gcc-builds-bench bench
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/pkg:/pkg:ro" -v "$PWD/mold/mold:/mold:ro" \
+            -v "$PWD/results:/results" gcc-builds-bench \
+            python3 /repo/bench/bench.py ${{ matrix.what }} /results/${{ matrix.what }}-${{ matrix.arch }}.json |
+            tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: matrix.what != 'systems'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ matrix.what }}-${{ matrix.arch }}
+          path: results
+          retention-days: 14
