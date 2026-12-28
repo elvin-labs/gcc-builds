@@ -1,0 +1,11 @@
+# Every file this build uses: name, version, SHA-256, signing key, address.
+# The key is the fingerprint of the key that signed the file, found in
+# keys/<name>.asc; "-" means the project signs nothing. isl is covered by the checksum list inside GCC's signed archive.
+gcc      16.2.0  e6738e29597f733270731aa90600f37ffdc045079dfc27ec7e8192cc81085c3e  7F74F97C103468EE5D750B583AB00996FC26A641  https://ftp.gnu.org/gnu/gcc/gcc-16.2.0/gcc-16.2.0.tar.xz
+binutils 2.47    154ab23b60070e8f27013c22977f1129425d67d1e8acd6e13010e617811e4cff  3A24BC1E8FB409FA9F14371813FCEF89DD9E3C4F  https://ftp.gnu.org/gnu/binutils/binutils-2.47.tar.xz
+glibc    2.44    37f600f2bef3c5e8300147059568b2a2e40a7ad6ccc65ce942556d49429cc667  FD19E6D31B192EE4DC63EAD3DC2B16215ED5412A  https://ftp.gnu.org/gnu/glibc/glibc-2.44.tar.xz
+linux    6.18.71 d11c81147c62c5e79497a5b21c53e157cc76ffca768b677f52d8433664896536  647F28654894E3BD457199BE38DBBDC86092693E  https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.71.tar.xz
+gmp      6.3.0   ac28211a7cfb609bae2e2c8d6058d66c8fe96434f740cf6fe2e47b000d1c20cb  343C2FF0FBEE5EC2EDBEF399F3599FF828C67298  https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.bz2
+mpfr     4.2.2   9ad62c7dc910303cd384ff8f1f4767a655124980bb6d8650fe62c815a231bb7b  A534BE3F83E241D918280AEB5831D11A0D4DB02A  https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.bz2
+mpc      1.3.1   ab642492f5cf882b74aa0cb730cd410a81edcdbec895183ce930e706c1c759b8  AD17A21EF8AED8F1CC02DBD9F7D5C9BF765C61E3  https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.gz
+isl      0.24    fcf78dd9656c10eb8cf9fbd5f59a0b6b01386205fe1934b3b287a0a1898145c0  -  https://gcc.gnu.org/pub/gcc/infrastructure/isl-0.24.tar.bz2
