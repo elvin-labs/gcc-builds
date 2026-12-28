@@ -85,6 +85,8 @@ glibc() { # DIR
     CFLAGS=-O2 CXXFLAGS=-O2
   make -j"$jobs"
   make install DESTDIR=$sysroot
+  # GCC looks in lib/../lib64, a path that only works if lib exists.
+  mkdir -p $sysroot/lib $sysroot/usr/lib
 }
 
 do_glibc1() { glibc glibc1; cd / && rm -rf /build/glibc1; }
