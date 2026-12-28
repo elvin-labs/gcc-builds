@@ -1,0 +1,77 @@
+# gcc-builds
+
+Scripts that build GCC for Linux from the GNU project's signed sources, as one
+folder that brings everything it needs: the C and C++ compilers, the assembler
+and linker, the C library and the Linux headers.
+
+**These builds are unofficial. They do not come from the GNU project, the Free
+Software Foundation or any Linux distribution, and none of them supports or
+endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
+
+**Status: a trial.** There are no releases yet. Test builds are attached to the
+[workflow runs](../../actions) and deleted after two weeks.
+
+## What is in a build
+
+| Part | Version |
+|---|---|
+| GCC, C and C++ only | 16.2.0 |
+| binutils (assembler, linker) | 2.47 |
+| glibc (C library), with the `C.UTF-8` locale | 2.44 |
+| Linux headers | 6.18.71 |
+
+For amd64 and arm64. The folder must be at `/pkg`:
+
+```sh
+/pkg/bin/g++ -O2 -static -o hello hello.cpp
+```
+
+- The compiler is statically linked: it needs no library of the system it runs
+  on.
+- Link programs with `-static`. They then contain the C and C++ libraries and
+  run without `/pkg`, also on systems with an older C library.
+- Built tuned (`profiledbootstrap` with `bootstrap-lto-lean`): the compiler is
+  first trained on real code, which makes it faster.
+- Left out: other languages, 32-bit programs, the sanitizers, compiler
+  plug-ins, translated messages, and the shared libstdc++. The linker can't do
+  link-time optimization (`-flto`).
+
+## How it is built
+
+1. [`scripts/fetch.sh`](scripts/fetch.sh) downloads the archives listed in
+   [`pins/`](pins) and checks each one's SHA-256 and its project's signature,
+   with the keys in [`keys/`](keys). isl has no signature, but GCC's signed
+   archive lists its checksum.
+2. [`scripts/build.sh`](scripts/build.sh) builds in a Debian 13 container
+   pinned by digest ([`Dockerfile`](Dockerfile)): first binutils and glibc with
+   Debian's compiler, then GCC with itself, then glibc and binutils again with
+   the new GCC. No source is patched.
+3. [`tests/`](tests) checks that nothing in the package depends on the system,
+   and compiles and runs programs on several Linux distributions.
+4. [`bench/`](bench) compares it with Debian's g++ on the same machine.
+
+[`scripts/mold.sh`](scripts/mold.sh) builds [mold](https://github.com/rui314/mold),
+a faster linker, for the comparison.
+
+On your own computer (needs Docker, about 15 GB of disk and some hours):
+
+```sh
+scripts/fetch.sh gcc-16.2.0 sources
+docker build -t gcc-builds-env .
+mkdir -p build pkg out
+docker run --rm -v "$PWD:/repo:ro" -v "$PWD/sources:/src:ro" \
+  -v "$PWD/build:/build" -v "$PWD/pkg:/pkg" -v "$PWD/out:/out" \
+  gcc-builds-env /repo/scripts/build.sh
+```
+
+## Sources and licences
+
+GCC and binutils are under the GPL, version 3 or later. The GCC Runtime Library
+Exception lets you distribute programs compiled with GCC under your own terms.
+glibc is under the LGPL, version 2.1 or later; a program linked with `-static`
+contains parts of it, and the LGPL has conditions for passing such a program on.
+Each build holds all licence texts in `share/licenses`, and `SOURCES.txt` names
+the exact files it was made from.
+
+Every workflow run that offers a compiler also offers the exact source archives
+and these scripts, as the artifact `sources`.
