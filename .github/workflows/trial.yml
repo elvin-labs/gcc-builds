@@ -11,9 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: trial
-
 env:
   GCC_BUILD: gcc-16.2.0
   MOLD_BUILD: mold-3.1.0
