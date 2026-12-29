@@ -66,6 +66,9 @@ docker run --rm -v "$PWD:/repo:ro" -v "$PWD/sources:/src:ro" \
 
 ## Sources and licences
 
+The scripts in this repository are under the GPL, version 3 or later
+([`LICENSE`](LICENSE)). What they build keeps its own licences:
+
 GCC and binutils are under the GPL, version 3 or later. The GCC Runtime Library
 Exception lets you distribute programs compiled with GCC under your own terms.
 glibc is under the LGPL, version 2.1 or later; a program linked with `-static`
