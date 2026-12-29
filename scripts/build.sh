@@ -126,8 +126,10 @@ do_gcc_build() {
   watcher=$!
   trap 'kill "$watcher" 2>/dev/null || true' EXIT
   # -O2 without -g: smaller and faster to build, the same code.
+  # -fPIC for the libraries: only then can their static versions also go into
+  # -static-pie programs and shared libraries. Measured: programs run as fast.
   make -j"$jobs" profiledbootstrap STAGE1_CFLAGS=-O2 BOOT_CFLAGS=-O2 \
-    CFLAGS_FOR_TARGET=-O2 CXXFLAGS_FOR_TARGET=-O2
+    CFLAGS_FOR_TARGET='-O2 -fPIC' CXXFLAGS_FOR_TARGET='-O2 -fPIC'
   # configure decides by running small programs. They are linked with the new C
   # library but start with the container's older one; a program that can't
   # start would silently turn a feature off.
