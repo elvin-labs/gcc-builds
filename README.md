@@ -28,8 +28,8 @@ For amd64 and arm64. The folder must be at `/pkg`:
 
 - The compiler is statically linked: it needs no library of the system it runs
   on.
-- Link programs with `-static`. They then contain the C and C++ libraries and
-  run without `/pkg`, also on systems with an older C library.
+- Link programs with `-static` or `-static-pie`. They then contain the C and
+  C++ libraries and run without `/pkg`, also on systems with an older C library.
 - Built tuned (`profiledbootstrap` with `bootstrap-lto-lean`): the compiler is
   first trained on real code, which makes it faster.
 - Left out: other languages, 32-bit programs, the sanitizers, compiler
