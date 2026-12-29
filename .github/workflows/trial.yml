@@ -1,6 +1,6 @@
 name: trial build
 
-# A trial: builds, tests and measures one GCC. It publishes no release; the
+# A trial: builds, tests and measures each GCC. It publishes no release; the
 # results are artifacts that GitHub deletes after two weeks.
 on:
   workflow_dispatch:
@@ -12,7 +12,6 @@ permissions:
   contents: read
 
 env:
-  GCC_BUILD: gcc-16.2.0
   MOLD_BUILD: mold-3.1.0
 
 jobs:
@@ -23,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          scripts/fetch.sh "$GCC_BUILD" sources
+          for pins in pins/gcc-*.txt; do scripts/fetch.sh "$(basename "$pins" .txt)" sources; done
           scripts/fetch.sh "$MOLD_BUILD" sources
           git archive --format=tar.gz --prefix=gcc-builds/ -o sources/gcc-builds-scripts.tar.gz HEAD
           ls -l sources
@@ -39,11 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        gcc: [gcc-16.2.0, gcc-14.4.0]
+        arch: [amd64, arm64]
         include:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
+    env:
+      GCC_BUILD: ${{ matrix.gcc }}
     steps:
       # The build ends by itself 25 minutes before GitHub would stop the job.
       - run: echo "DEADLINE=$(($(date +%s) + 335 * 60))" >>"$GITHUB_ENV"
@@ -68,7 +71,7 @@ jobs:
       # First of all: no later step may cost us the result.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gcc-${{ matrix.arch }}
+          name: ${{ matrix.gcc }}-${{ matrix.arch }}
           path: out/*.tar.gz*
           compression-level: 0
           retention-days: 14
@@ -77,7 +80,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/out:/out" gcc-builds-env chown -R "$(id -u):$(id -g)" /out
           {
-            echo "### ${{ matrix.arch }}: $(lscpu | sed -n 's/^Model name: *//p')"
+            echo "### ${{ matrix.gcc }} ${{ matrix.arch }}: $(lscpu | sed -n 's/^Model name: *//p')"
             echo; echo '```'
             echo "step / seconds / CPU seconds (user system) / status / MiB free"
             cat out/logs/steps.tsv || true
@@ -89,7 +92,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: logs-${{ matrix.arch }}
+          name: logs-${{ matrix.gcc }}-${{ matrix.arch }}
           path: out/logs
           retention-days: 14
 
@@ -129,6 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        gcc: [gcc-16.2.0, gcc-14.4.0]
         arch: [amd64, arm64]
         what: [systems, compile, link, run]
         include:
@@ -141,7 +145,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: gcc-${{ matrix.arch }}
+          name: ${{ matrix.gcc }}-${{ matrix.arch }}
           path: gcc
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -168,6 +172,6 @@ jobs:
       - if: matrix.what != 'systems'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: results-${{ matrix.what }}-${{ matrix.arch }}
+          name: results-${{ matrix.gcc }}-${{ matrix.what }}-${{ matrix.arch }}
           path: results
           retention-days: 14

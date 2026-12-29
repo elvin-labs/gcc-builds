@@ -15,7 +15,7 @@ endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
 
 | Part | Version |
 |---|---|
-| GCC, C and C++ only | 16.2.0 |
+| GCC, C and C++ only | 16.2.0 or 14.4.0 |
 | binutils (assembler, linker) | 2.47 |
 | glibc (C library), with the `C.UTF-8` locale | 2.44 |
 | Linux headers | 6.18.71 |
@@ -63,6 +63,9 @@ docker run --rm -v "$PWD:/repo:ro" -v "$PWD/sources:/src:ro" \
   -v "$PWD/build:/build" -v "$PWD/pkg:/pkg" -v "$PWD/out:/out" \
   gcc-builds-env /repo/scripts/build.sh
 ```
+
+For GCC 14.4.0, fetch `gcc-14.4.0` instead and add `-e GCC_BUILD=gcc-14.4.0` to
+the last command.
 
 ## Sources and licences
 
