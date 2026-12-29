@@ -60,7 +60,7 @@ for pid in "${pids[@]}"; do wait "$pid"; done
 
 # GCC's signed archive lists the checksums of the libraries it wants.
 [[ $1 = gcc-* ]] || exit 0
-gcc=$(ls "$dir"/gcc-*.tar.xz)
+gcc=$dir/$1.tar.xz
 tar -xOf "$gcc" --occurrence=1 "$(basename "$gcc" .tar.xz)/contrib/prerequisites.sha512" |
   grep -E '^[0-9a-f]+ +(gmp|mpfr|mpc|isl)-' >"$tmp/prerequisites"
 [ "$(wc -l <"$tmp/prerequisites")" = 4 ]
