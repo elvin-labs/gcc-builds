@@ -4,9 +4,6 @@ name: trial build
 # results are artifacts that GitHub deletes after two weeks.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md']
 
 permissions:
   contents: read
