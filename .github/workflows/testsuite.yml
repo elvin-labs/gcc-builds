@@ -1,0 +1,159 @@
+name: GCC's test suite
+
+# Runs GCC's own test suite on the compilers that a trial build made. It builds
+# and publishes nothing. Every test runs twice: with normal programs, which is
+# what GCC's developers do, and with static ones, which is what the builds are
+# made for.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the trial build's run
+        required: true
+      sample:
+        description: 1 runs everything, 100 only every hundredth test
+        default: '1'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  prepare:
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The same exact sources that the compilers were built from.
+      - if: matrix.arch == 'amd64'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sources
+          path: sources
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - run: |
+          mkdir -p parts
+          [ ! -d sources ] || mv sources/gcc-*.tar.xz parts/
+          docker build -t gcc-builds-testsuite testsuite
+          docker save gcc-builds-testsuite | gzip -1 >parts/image.tar.gz
+          ls -l parts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: parts/image.tar.gz
+          compression-level: 0
+          retention-days: 3
+      - if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gcc-sources
+          path: parts/gcc-*.tar.xz
+          compression-level: 0
+          retention-days: 3
+
+  test:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        gcc: [gcc-16.2.0, gcc-14.4.0]
+        arch: [amd64, arm64]
+        mode: [normal, static]
+        tests:
+          - gcc 0 2
+          - gcc 1 2
+          - g++ 0 2
+          - g++ 1 2
+          - libstdc++ 0 4
+          - libstdc++ 1 4
+          - libstdc++ 2 4
+          - libstdc++ 3 4
+          - libgomp 0 1
+          - libatomic 0 1
+          - libitm 0 1
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+          - { mode: normal, board: unix }
+          - { mode: static, board: unix/-static }
+    name: ${{ matrix.gcc }} ${{ matrix.arch }} ${{ matrix.mode }} ${{ matrix.tests }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      # The tests end by themselves 25 minutes before GitHub would stop the job.
+      - run: echo "DEADLINE=$(($(date +%s) + 335 * 60))" >>"$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.gcc }}-${{ matrix.arch }}
+          path: gcc
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.arch }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gcc-sources
+          path: sources
+      - name: test
+        env:
+          TESTS: ${{ matrix.tests }}
+          SAMPLE: ${{ inputs.sample }}
+        run: |
+          (cd gcc && sha256sum -c ./*.sha256)
+          tar -xzf gcc/*.tar.gz
+          mkdir -p src out
+          tar -xJf sources/${{ matrix.gcc }}.tar.xz -C src --strip-components=1
+          docker load -q -i image.tar.gz
+          read -r tool part parts <<<"$TESTS"
+          echo "NAME=$tool-$part" >>"$GITHUB_ENV"
+          docker run --rm --init --network none -e DEADLINE \
+            -v "$PWD:/repo:ro" -v "$PWD/pkg:/pkg:ro" -v "$PWD/src:/src:ro" -v "$PWD/out:/out" \
+            gcc-builds-testsuite /repo/testsuite/run.sh \
+            "$tool" "$part" "$((parts * SAMPLE))" ${{ matrix.board }}
+      - if: always()
+        run: sudo xz -T0 out/*.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.gcc }}_${{ matrix.arch }}_${{ matrix.mode }}-${{ env.NAME }}
+          path: out
+          retention-days: 14
+
+  report:
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gcc-*_*_*
+          path: results
+      - shell: bash
+        env:
+          SAMPLE: ${{ inputs.sample }}
+        run: |
+          status=0
+          options=()
+          [ "$SAMPLE" = 1 ] || options=(sample)
+          python3 testsuite/report.py results "${options[@]}" >report.md || status=$?
+          # GitHub shows at most 1 MiB.
+          head -c 900000 report.md >>"$GITHUB_STEP_SUMMARY"
+          sed -n '1,/different unexpected/p' report.md
+          grep INCOMPLETE report.md || true
+          exit $status
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report
+          path: report.md
+          retention-days: 14

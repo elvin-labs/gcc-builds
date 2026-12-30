@@ -49,6 +49,8 @@ For amd64 and arm64. The folder must be at `/pkg`:
 3. [`tests/`](tests) checks that nothing in the package depends on the system,
    and compiles and runs programs on several Linux distributions.
 4. [`bench/`](bench) compares it with Debian's g++ on the same machine.
+5. [`testsuite/`](testsuite) runs GCC's own test suite on the finished package,
+   once with normal programs and once with static ones.
 
 [`scripts/mold.sh`](scripts/mold.sh) builds [mold](https://github.com/rui314/mold),
 a faster linker, for the comparison.
