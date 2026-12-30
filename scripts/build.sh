@@ -37,7 +37,7 @@ unpack() { # NAME DIR
 
 do_unpack() {
   local name dir pids=()
-  for name in gcc binutils glibc gmp mpfr mpc isl; do
+  for name in gcc binutils glibc libiconv gmp mpfr mpc isl; do
     dir=$src/$name
     # Inside GCC's source these are built with the compiler and linked in.
     case $name in gmp | mpfr | mpc | isl) dir=$src/gcc/$name ;; esac
@@ -91,12 +91,29 @@ glibc() { # DIR
 
 do_glibc1() { glibc glibc1; cd / && rm -rf /build/glibc1; }
 
+# Converts source files and texts from and to other encodings than UTF-8
+# (-finput-charset, -fexec-charset). glibc can do that too, but not in a static
+# program: it would load the tables from the system it runs on.
+do_libiconv() {
+  rm -rf /build/libiconv && mkdir -p /build/libiconv/build && cd /build/libiconv/build
+  "$src/libiconv/configure" --prefix=/build/libiconv --build="$target" --host="$target" \
+    --enable-static --disable-shared --disable-nls --enable-extra-encodings CFLAGS=-O2
+  make -j"$jobs"
+  # With HP-UX's table of names it knows a few more, above all "UTF8".
+  rm lib/iconv.lo lib/libiconv.la
+  make -C lib CPPFLAGS=-Dhpux
+  make install
+}
+
 # The compiler is linked fully static, so it needs nothing from the system it
 # runs on. The LTO plug-in is a shared library by nature: it gets link flags of
 # its own, because it doesn't link with --static.
 #
 # --enable-shared=libgcc: only libgcc also as a shared library. Without that
 # option there would be no libgcc_eh.a, which glibc needs.
+#
+# --with-libiconv-*: GCC passes these only to the compiler, not to the
+# libraries for its users' programs.
 do_gcc_configure() {
   rm -rf /build/gcc && mkdir -p /build/gcc && cd /build/gcc
   "$src/gcc/configure" --prefix=$prefix --with-sysroot=$sysroot "${triplet[@]}" \
@@ -107,6 +124,7 @@ do_gcc_configure() {
     --disable-multilib --disable-nls --disable-plugin --disable-libcc1 \
     --disable-libsanitizer --disable-libvtv --disable-libssp \
     --with-libstdcxx-zoneinfo=static --without-zstd \
+    --with-libiconv-prefix=/build/libiconv --with-libiconv-type=static \
     --with-pkgversion="unofficial build, github.com/elvin-labs/gcc-builds"
 }
 
@@ -157,7 +175,7 @@ do_locale() {
 
 do_licences() {
   local name dir out
-  for name in gcc binutils glibc gmp mpfr mpc isl linux; do
+  for name in gcc binutils glibc libiconv gmp mpfr mpc isl linux; do
     case $name in
     gmp | mpfr | mpc | isl) dir=$src/gcc/$name ;;
     linux) dir=$src/linux-licences ;;
@@ -242,7 +260,7 @@ fi
 
 mkdir -p /build/done /out/logs
 echo "$release for $arch with $jobs jobs: $(sed -n 's/^model name.*: //p' /proc/cpuinfo | head -1), $(df -h --output=avail /build | tail -1) free"
-for step in unpack headers binutils1 glibc1 gcc_configure gcc_build gcc_install \
+for step in unpack headers binutils1 glibc1 libiconv gcc_configure gcc_build gcc_install \
   glibc2 binutils2 locale licences finish check pack; do
   run_step $step
 done
