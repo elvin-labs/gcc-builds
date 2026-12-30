@@ -19,6 +19,7 @@ endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
 | binutils (assembler, linker) | 2.47 |
 | glibc (C library), with the `C.UTF-8` locale | 2.44 |
 | Linux headers | 6.18.71 |
+| libiconv (inside the compiler, for source files that aren't UTF-8) | 1.19.1 |
 
 For amd64 and arm64. The folder must be at `/pkg`:
 
@@ -33,8 +34,9 @@ For amd64 and arm64. The folder must be at `/pkg`:
 - Built tuned (`profiledbootstrap` with `bootstrap-lto-lean`): the compiler is
   first trained on real code, which makes it faster.
 - Left out: other languages, 32-bit programs, the sanitizers, compiler
-  plug-ins, translated messages, and the shared libstdc++. The linker can't do
-  link-time optimization (`-flto`).
+  plug-ins, translated messages, and the shared libstdc++.
+- Link-time optimization (`-flto`) needs `-fno-use-linker-plugin` as well: the
+  linker is static and can't load GCC's plug-in.
 
 ## How it is built
 
@@ -76,8 +78,9 @@ The scripts in this repository are under the GPL, version 3 or later
 
 GCC and binutils are under the GPL, version 3 or later. The GCC Runtime Library
 Exception lets you distribute programs compiled with GCC under your own terms.
-glibc is under the LGPL, version 2.1 or later; a program linked with `-static`
-contains parts of it, and the LGPL has conditions for passing such a program on.
+glibc and libiconv are under the LGPL, version 2.1 or later; a program linked
+with `-static` contains parts of glibc, and the LGPL has conditions for passing
+such a program on.
 Each build holds all licence texts in `share/licenses`, and `SOURCES.txt` names
 the exact files it was made from.
 
