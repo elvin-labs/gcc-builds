@@ -81,7 +81,9 @@ jobs:
           - { arch: amd64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
           - { mode: normal, board: unix }
-          - { mode: static, board: unix/-static }
+          # GNU ld warns about functions like dlopen in static programs, and a
+          # warning that a test doesn't expect counts as a failure.
+          - { mode: static, board: 'unix/-static/-Wl,--no-warnings' }
     name: ${{ matrix.gcc }} ${{ matrix.arch }} ${{ matrix.mode }} ${{ matrix.tests }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 360
