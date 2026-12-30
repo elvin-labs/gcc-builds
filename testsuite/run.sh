@@ -27,6 +27,8 @@ if [ "$(id -u)" = 0 ]; then
   [ "$(readlink -f "/lib64/$loader" || true)" = "$lib/$loader" ] ||
     [ "$(readlink -f "/lib/$loader" || true)" = "$lib/$loader" ]
   mv -f -t "$lib" "$lib"/new/*
+  # Where this C library looks for its conversion tables (iconv).
+  mkdir -p /usr/lib64 && ln -s "$lib/gconv" /usr/lib64/gconv
   mkdir -p /work && chown tester:tester /work /out
   # Some tests check that a file can't be read, which root always can.
   exec setpriv --reuid tester --regid tester --init-groups "$0" "$@"
@@ -84,6 +86,7 @@ set GCC_UNDER_TEST "/pkg/bin/gcc"
 set GXX_UNDER_TEST "/pkg/bin/g++"
 set HAVE_LIBSTDCXX_V3 1
 set FLOCK flock
+set libiconv ""
 set TEST_ALWAYS_FLAGS "-fno-use-linker-plugin"
 END
   (cd "/work/$n" && exec timeout -k 60 $((${DEADLINE:-$(date +%s) + 86400} - $(date +%s))) \
