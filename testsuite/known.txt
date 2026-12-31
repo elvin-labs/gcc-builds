@@ -48,7 +48,6 @@
 
 = The linker and ar are static and can't load GCC's plug-in for link-time optimization
 ^gcc-14\S* \S+ \S+ gcc: gcc\.dg/ipa/ipa-icf-38\.c
- gcc: gcc\.dg/lto/pr122515
 ^gcc-16\S* arm64 \S+ gcc: gcc\.target/aarch64/advsimd-intrinsics/\S+ +-O2 -flto
 
 = -march=native warns on processors with AVX10.1, by design since GCC 14.3
