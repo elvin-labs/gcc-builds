@@ -32,6 +32,8 @@ if [ "$(id -u)" = 0 ]; then
   mv -f -t "$lib" "$lib"/new/*
   # Where this C library looks for its conversion tables (iconv).
   mkdir -p /usr/lib64 && ln -s "$lib/gconv" /usr/lib64/gconv
+  # It crashes if they are of another version.
+  echo ok | iconv -f ISO-8859-1 -t ISO-8859-15 >/dev/null
   mkdir -p /work && chown tester:tester /work /out
   # Some tests ask this file of GCC's build folder what the assembler and the
   # linker can do. Ours can do all of it; if not, those tests would fail.
