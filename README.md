@@ -31,6 +31,9 @@ For amd64 and arm64. The folder must be at `/pkg`:
   on.
 - Link programs with `-static` or `-static-pie`. They then contain the C and
   C++ libraries and run without `/pkg`, also on systems with an older C library.
+- As with every static glibc, C++ programs linked like this can't write numbers,
+  money or dates in the style of another locale, and `iconv` needs the
+  conversion tables of glibc 2.44 on the system: with older ones it can crash.
 - Built tuned (`profiledbootstrap` with `bootstrap-lto-lean`): the compiler is
   first trained on real code, which makes it faster.
 - Left out: other languages, 32-bit programs, the sanitizers, compiler
