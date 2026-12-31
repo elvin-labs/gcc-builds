@@ -6,8 +6,8 @@
 RESULTS holds one directory per job, COMPILER_ARCH_NAME, with the files of
 run.sh. Prints the counts per compiler, architecture and mode, and every
 unexpected result with the places it happened in, first those that known.txt
-doesn't explain. Fails if there are any of these, or if a part is missing or
-didn't finish. With "sample", missing parts are fine.
+doesn't explain. Fails if there are any of these, if a part is missing or didn't
+finish, or if two parts ran the same test. With "sample", missing parts are fine.
 """
 import collections, json, pathlib, re, sys
 
@@ -37,14 +37,22 @@ for info_file in sorted(pathlib.Path(sys.argv[1]).glob("*/*.json")):
     parts[where][info["part"]] = info
     if info["status"]:
         problems.append(f"{' '.join(where)}, part {info['part']}: stopped early, status {info['status']}")
+    if len(parts[where]) == 1:
+        elsewhere = set()
+    here = set()
     for line in info_file.with_suffix(".sum").read_text(errors="replace").splitlines():
         kind, colon, test = line.partition(": ")
         if colon and kind in kinds:
+            here.add(test)
             counts[where][kind] += 1
             if kind in bad_kinds:
                 reason = explain(" ".join(where), test)
                 counts[where]["known" if reason else "new"] += 1
                 bad[reason or "", info["tool"], kind, test].add(" ".join(where[:3]))
+    # Then the parts didn't share the tests out alike, and others ran nowhere.
+    if twice := here & elsewhere:
+        problems.append(f"{' '.join(where)}, part {info['part']}: {len(twice)} results that another part has too, such as {min(twice)}")
+    elsewhere |= here
 
 print("| Compiler | Machine | Programs | Tests | Passed | Failed as expected | Explained | **Unexplained** | Not supported | Machine hours |")
 print("|---|---|---|---|---|---|---|---|---|---|")

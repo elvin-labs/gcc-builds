@@ -111,7 +111,14 @@ esac
 pids=()
 for ((n = 1; n <= jobs; n++)); do
   mkdir "/work/$n"
+  # The parts agree on who runs what by counting the tests, so all have to see
+  # them in the same order. GCC doesn't sort all of its lists, and the order of
+  # a folder's files can differ between two machines.
   cat >"/work/$n/site.exp" <<END
+if {[info commands unsorted_glob] eq ""} {
+  rename glob unsorted_glob
+  proc glob args { lsort [unsorted_glob {*}\$args] }
+}
 set tmpdir "/work/$n"
 set objdir "/work/$n"
 set srcdir "$tests"
