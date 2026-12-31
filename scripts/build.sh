@@ -120,7 +120,9 @@ do_libiconv() {
 #
 # --with-specs: the static linker of the package can't load the LTO plug-in, so
 # without this option -flto would fail. Only the build itself has a linker that
-# can, and asks for it with -fuse-linker-plugin.
+# can, and asks for it with -fuse-linker-plugin. --enable-linker-plugin-flags
+# passes that on to the plug-in's own link, where GCC 14's libtool drops it from
+# the compiler flags; without it the plug-in would be incomplete.
 #
 # --with-libiconv-*: GCC passes these only to the compiler, not to the
 # libraries for its users' programs.
@@ -130,7 +132,7 @@ do_gcc_configure() {
     --enable-languages=c,c++ --with-build-config=bootstrap-lto-lean \
     --with-boot-ldflags="--static -fuse-linker-plugin" \
     --with-specs='%{!fuse-linker-plugin:%{!fno-use-linker-plugin:-fno-use-linker-plugin}}' \
-    --enable-linker-plugin-flags=LDFLAGS=-static-libgcc \
+    --enable-linker-plugin-flags="LDFLAGS='-static-libgcc -fuse-linker-plugin'" \
     --enable-shared=libgcc --enable-checking=release \
     --disable-multilib --disable-nls --disable-plugin --disable-libcc1 \
     --disable-libsanitizer --disable-libvtv --disable-libssp \
