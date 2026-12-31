@@ -24,22 +24,27 @@
  amd64 static gcc: gcc\.target/i386/(cf_check-6|pr124759)\.c
 
 = Static programs can't do this, with Debian's compiler neither: -fsplit-stack with threads
- amd64 static gcc: gcc\.dg/split-[25]\.c
+ amd64 static gcc: gcc\.dg/(split-[25]|pr85388-2)\.c
 
 = Static programs can't do this, with Debian's compiler neither: replace a function or variable of the C library
- static gcc: gcc\.dg/tree-prof/(indir-call-prof-malloc|pr97461)\.c
+ static gcc: gcc\.dg/(tree-prof/(indir-call-prof-malloc|pr97461)|torture/pr59330)\.c
+ static g\+\+: g\+\+\.old-deja/g\+\+\.eh/badalloc1\.C
+ static g\+\+: g\+\+\.dg/lto/pr97565 
  arm64 static gcc: gcc\.target/aarch64/stack-protector-[34]\.c
 
 = Static programs can't do this, with Debian's compiler neither: call the C library from an ifunc resolver
 ^gcc-16\S* arm64 static gcc: gcc\.target/aarch64/ifunc-resolver-[0-4]\.c
 
-= Static programs can't do this, with Debian's compiler neither: numbers, money and dates in the style of a locale
- static libstdc\+\+: 22_locale/(locale/cons/7|money_get/|money_put/|num_get/|num_put/|time_get/)
- static libstdc\+\+: 27_io/manipulators/extended/get_(money|time)/
-^gcc-14\S* \S+ static libstdc\+\+: std/time/format/pr117085\.cc
+= Static programs can't do this, with Debian's compiler neither: numbers, money, dates and messages in the style of a locale, or its encoding
+ static libstdc\+\+: 22_locale/(locale/(cons/7|encoding)|messages/members/char/(2|wrapped_locale))\.cc
+ static libstdc\+\+: 22_locale/(money|num|time)_(get|put)/
+ static libstdc\+\+: 22_locale/(money|num)punct(_byname)?/
+ static libstdc\+\+: 27_io/manipulators/extended/(get|put)_(money|time)/
+ static libstdc\+\+: std/text_encoding/members\.cc
+ static libstdc\+\+: std/time/(format/(localized|pr117085)|\w+/io)\.cc
 
 = libgomp is only a static library here, so a program can't replace acc_register_library
- normal libgomp: libgomp\.oacc-c(\+\+)?/\S*/acc_prof-
+ libgomp: libgomp\.oacc-c(\+\+)?/\S*/acc_prof-
 
 = The linker and ar are static and can't load GCC's plug-in for link-time optimization
 ^gcc-14\S* \S+ \S+ gcc: gcc\.dg/ipa/ipa-icf-38\.c
@@ -47,4 +52,4 @@
 ^gcc-16\S* arm64 \S+ gcc: gcc\.target/aarch64/advsimd-intrinsics/\S+ +-O2 -flto
 
 = -march=native warns on processors with AVX10.1, by design since GCC 14.3
-^gcc-14\S* amd64 \S+ gcc: gcc\.target/i386/pr101395-2\.c
+^gcc-14\S* amd64 \S+ gcc: gcc\.target/i386/(pr101395-[23]|pr115978-[12]|pr57275)\.c
