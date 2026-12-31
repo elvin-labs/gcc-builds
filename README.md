@@ -17,7 +17,7 @@ endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
 |---|---|
 | GCC, C and C++ only | 16.2.0 or 14.4.0 |
 | binutils (assembler, linker) | 2.47 |
-| glibc (C library), with the `C.UTF-8` locale | 2.44 |
+| glibc (C library), with the `C.UTF-8` locale | 2.44 and its later fixes, up to 2026-12-30 |
 | Linux headers | 6.18.71 |
 | libiconv (inside the compiler, for source files that aren't UTF-8) | 1.19.1 |
 
@@ -51,7 +51,9 @@ For amd64 and arm64. The folder must be at `/pkg`:
 2. [`scripts/build.sh`](scripts/build.sh) builds in a Debian 13 container
    pinned by digest ([`Dockerfile`](Dockerfile)): first binutils and glibc with
    Debian's compiler, then GCC with itself, then glibc and binutils again with
-   the new GCC. No source is patched.
+   the new GCC. Nothing is patched except glibc: it gets the fixes from its own
+   branch for 2.44, among them 15 security fixes, as one unchanged file in
+   [`patches/`](patches) that says how to check it.
 3. [`tests/`](tests) checks that nothing in the package depends on the system,
    and compiles and runs programs on several Linux distributions.
 4. [`bench/`](bench) compares it with Debian's g++ on the same machine.

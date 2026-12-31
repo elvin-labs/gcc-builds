@@ -28,11 +28,17 @@ export PATH=$prefix/bin:$PATH LC_ALL=C MAKEINFO=true
 
 version() { awk -v name="$1" '$1 == name { print $2 }' "/repo/pins/$release.txt"; }
 
+patches() { find /repo/patches -name "$1-$(version "$1")-*.patch" | sort; } # NAME
+
 unpack() { # NAME DIR
-  local url
+  local url patch
   url=$(awk -v name="$1" '$1 == name { print $5 }' "/repo/pins/$release.txt")
   mkdir -p "$2"
   tar -xf "/src/${url##*/}" --strip-components=1 -C "$2" --no-same-owner
+  for patch in $(patches "$1"); do
+    echo "patching $1 with ${patch##*/}"
+    patch -p1 --fuzz=0 --silent -d "$2" <"$patch"
+  done
 }
 
 do_unpack() {
@@ -179,7 +185,7 @@ do_locale() {
 }
 
 do_licences() {
-  local name dir out
+  local name dir out patch
   for name in gcc binutils glibc libiconv gmp mpfr mpc isl linux; do
     case $name in
     gmp | mpfr | mpc | isl) dir=$src/gcc/$name ;;
@@ -198,6 +204,13 @@ do_licences() {
     echo "Built from exactly these files:"
     echo
     awk '!/^#/ && NF { print $5; print "  SHA-256 " $3 }' "/repo/pins/$release.txt"
+    for name in gcc binutils glibc libiconv gmp mpfr mpc isl linux; do
+      for patch in $(patches "$name"); do
+        echo
+        echo "$name with the changes in patches/${patch##*/} of the repository"
+        echo "  SHA-256 $(sha256sum "$patch" | cut -d ' ' -f 1)"
+      done
+    done
   } >$prefix/SOURCES.txt
 }
 
