@@ -148,8 +148,7 @@ jobs:
           python3 testsuite/report.py results "${options[@]}" >report.md || status=$?
           # GitHub shows at most 1 MiB.
           head -c 900000 report.md >>"$GITHUB_STEP_SUMMARY"
-          sed -n '1,/different unexpected/p' report.md
-          grep INCOMPLETE report.md || true
+          grep -E '^([|#]|PROBLEM)' report.md
           exit $status
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

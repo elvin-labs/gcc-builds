@@ -1,0 +1,50 @@
+# Failures of GCC's own test suite that are explained. Each group has its reason
+# and then patterns, matched against "COMPILER ARCH MODE TOOL: TEST". report.py
+# counts these apart, so that anything new stands out.
+#
+# "Debian" means Debian's own packages of the same version: gcc-14 14.4.0-7 and
+# gcc-16 16.2.0-9, whose test results are published in gcc-*-test-results.
+
+= Debian's build fails this too
+^gcc-14\S* arm64 \S+ g\+\+: g\+\+\.dg/modules/xtreme-(header|tr1)\S*_b\.C
+^gcc-16\S* arm64 \S+ g\+\+: g\+\+\.target/aarch64/pr117048\.C
+^gcc-16\S* arm64 \S+ gcc: gcc\.dg/tree-ssa/predcom-8\.c
+^gcc-16\S* amd64 \S+ gcc: gcc\.target/i386/(pr115102|xchg-4)\.c
+^gcc-16\S* \S+ \S+ gcc: gcc\.dg/(diagnostic-cfgs|sarif-output/bad-pragma)\.c
+ libgomp: libgomp\.c(\+\+)?/(\.\./libgomp\.c-c\+\+-common/icv-8|target-49)\.c
+
+= The test itself is wrong and was corrected later; with Debian's compiler it fails too
+^gcc-14\S* arm64 \S+ gcc: gcc\.target/aarch64/sve/mask_struct_load_3_run\.c
+
+= Only an error message is worded differently, because the headers are installed; Debian's installed compiler words it the same way
+^gcc-16\S* \S+ \S+ g\+\+: g\+\+\.dg/reflect/reflect_constant_(array11|array2|string2)\.C
+
+= -fhardened warns as soon as any linker option is given, here -static; Debian's runs with an extra option have it too
+ static (gcc|g\+\+): (c-c\+\+-common|gcc\.target/i386)/fhardened-
+ amd64 static gcc: gcc\.target/i386/(cf_check-6|pr124759)\.c
+
+= Static programs can't do this, with Debian's compiler neither: -fsplit-stack with threads
+ amd64 static gcc: gcc\.dg/split-[25]\.c
+
+= Static programs can't do this, with Debian's compiler neither: replace a function or variable of the C library
+ static gcc: gcc\.dg/tree-prof/(indir-call-prof-malloc|pr97461)\.c
+ arm64 static gcc: gcc\.target/aarch64/stack-protector-[34]\.c
+
+= Static programs can't do this, with Debian's compiler neither: call the C library from an ifunc resolver
+^gcc-16\S* arm64 static gcc: gcc\.target/aarch64/ifunc-resolver-[0-4]\.c
+
+= Static programs can't do this, with Debian's compiler neither: numbers, money and dates in the style of a locale
+ static libstdc\+\+: 22_locale/(locale/cons/7|money_get/|money_put/|num_get/|num_put/|time_get/)
+ static libstdc\+\+: 27_io/manipulators/extended/get_(money|time)/
+^gcc-14\S* \S+ static libstdc\+\+: std/time/format/pr117085\.cc
+
+= libgomp is only a static library here, so a program can't replace acc_register_library
+ normal libgomp: libgomp\.oacc-c(\+\+)?/\S*/acc_prof-
+
+= The linker and ar are static and can't load GCC's plug-in for link-time optimization
+^gcc-14\S* \S+ \S+ gcc: gcc\.dg/ipa/ipa-icf-38\.c
+ gcc: gcc\.dg/lto/pr122515
+^gcc-16\S* arm64 \S+ gcc: gcc\.target/aarch64/advsimd-intrinsics/\S+ +-O2 -flto
+
+= -march=native warns on processors with AVX10.1, by design since GCC 14.3
+^gcc-14\S* amd64 \S+ gcc: gcc\.target/i386/pr101395-2\.c
