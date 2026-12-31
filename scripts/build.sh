@@ -112,13 +112,18 @@ do_libiconv() {
 # --enable-shared=libgcc: only libgcc also as a shared library. Without that
 # option there would be no libgcc_eh.a, which glibc needs.
 #
+# --with-specs: the static linker of the package can't load the LTO plug-in, so
+# without this option -flto would fail. Only the build itself has a linker that
+# can, and asks for it with -fuse-linker-plugin.
+#
 # --with-libiconv-*: GCC passes these only to the compiler, not to the
 # libraries for its users' programs.
 do_gcc_configure() {
   rm -rf /build/gcc && mkdir -p /build/gcc && cd /build/gcc
   "$src/gcc/configure" --prefix=$prefix --with-sysroot=$sysroot "${triplet[@]}" \
     --enable-languages=c,c++ --with-build-config=bootstrap-lto-lean \
-    --with-boot-ldflags=--static \
+    --with-boot-ldflags="--static -fuse-linker-plugin" \
+    --with-specs='%{!fuse-linker-plugin:%{!fno-use-linker-plugin:-fno-use-linker-plugin}}' \
     --enable-linker-plugin-flags=LDFLAGS=-static-libgcc \
     --enable-shared=libgcc --enable-checking=release \
     --disable-multilib --disable-nls --disable-plugin --disable-libcc1 \
@@ -146,7 +151,7 @@ do_gcc_build() {
   # -O2 without -g: smaller and faster to build, the same code.
   # -fPIC for the libraries: only then can their static versions also go into
   # -static-pie programs and shared libraries. Measured: programs run as fast.
-  make -j"$jobs" profiledbootstrap STAGE1_CFLAGS=-O2 BOOT_CFLAGS=-O2 \
+  make -j"$jobs" profiledbootstrap STAGE1_CFLAGS=-O2 BOOT_CFLAGS='-O2 -fuse-linker-plugin' \
     CFLAGS_FOR_TARGET='-O2 -fPIC' CXXFLAGS_FOR_TARGET='-O2 -fPIC'
   # configure decides by running small programs. They are linked with the new C
   # library but start with the container's older one; a program that can't
@@ -209,6 +214,13 @@ do_finish() {
     $prefix/bin/{*lto-dump,gcov-dump,gcov-tool} \
     $prefix/libexec/gcc/"$target"/*/install-tools $prefix/lib/gcc/"$target"/*/install-tools
   find $prefix -name '*.la' -delete
+  # gcc-ar is ar with the LTO plug-in, which a static ar can't load. It isn't
+  # needed: without plug-in, -flto also puts normal code into the object files.
+  rm $prefix/libexec/gcc/"$target"/*/liblto_plugin.so
+  for file in ar nm ranlib; do
+    ln -f $prefix/bin/$file $prefix/bin/gcc-$file
+    ln -f $prefix/bin/$file "$prefix/bin/$target-gcc-$file"
+  done
   while IFS= read -r -d '' file; do
     is_elf "$file" || continue
     case $file in

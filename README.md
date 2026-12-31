@@ -38,8 +38,9 @@ For amd64 and arm64. The folder must be at `/pkg`:
   first trained on real code, which makes it faster.
 - Left out: other languages, 32-bit programs, the sanitizers, compiler
   plug-ins, translated messages, and the shared libstdc++.
-- Link-time optimization (`-flto`) needs `-fno-use-linker-plugin` as well: the
-  linker is static and can't load GCC's plug-in.
+- Link-time optimization (`-flto`) works without GCC's linker plug-in, which a
+  static linker can't load. Code from static libraries (`.a`) is linked as it
+  is, without that optimization.
 
 ## How it is built
 
