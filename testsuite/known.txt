@@ -52,4 +52,5 @@
 ^gcc-16\S* arm64 \S+ gcc: gcc\.target/aarch64/advsimd-intrinsics/\S+ +-O2 -flto
 
 = -march=native warns on processors with AVX10.1, by design since GCC 14.3
-^gcc-14\S* amd64 \S+ gcc: gcc\.target/i386/(pr101395-[23]|pr115978-[12]|pr57275)\.c
+^gcc-14\S* amd64 \S+ gcc: gcc\.target/i386/(pr101395-[23]|pr115978-[12]|pr57275)\.c .*\(test for excess errors\)
+^gcc-14\S* amd64 \S+ g\+\+: g\+\+\.dg/pr90773-1d\.C .*\(test for excess errors\)
