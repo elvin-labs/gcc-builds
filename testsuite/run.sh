@@ -104,10 +104,7 @@ END
   ;;
 esac
 
-# The package's linker is static and can't load GCC's plug-in for link-time
-# optimization (-flto). GCC also works without it, so that is what gets tested.
-options=()
-[ "$tool" != libgomp ] || { options=(--tool_opts -fno-use-linker-plugin); export CPATH=/work/include; }
+[ "$tool" != libgomp ] || export CPATH=/work/include
 # As GCC's own build does: functions a test only declares may stay undefined.
 [ "$tool" != libstdc++ ] || export CXXFLAGS="-g -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections"
 
@@ -133,10 +130,9 @@ set GXX_UNDER_TEST "/pkg/bin/g++"
 set HAVE_LIBSTDCXX_V3 1
 set FLOCK flock
 set libiconv ""
-set TEST_ALWAYS_FLAGS "-fno-use-linker-plugin"
 END
   (cd "/work/$n" && exec timeout -k 60 $((${DEADLINE:-$(date +%s) + 86400} - $(date +%s))) \
-    runtest --tool "$tool" --target_board="$board" "${options[@]}" >/dev/null 2>run.err) &
+    runtest --tool "$tool" --target_board="$board" >/dev/null 2>run.err) &
   pids+=($!)
 done
 status=0
