@@ -14,6 +14,9 @@ set -euo pipefail
 tool=$1 part=$2 parts=$3 board=${4:-unix}
 jobs=${JOBS:-$(nproc)}
 triplet=$(/pkg/bin/gcc -dumpmachine)
+# The full name, as GCC's own build passes it on: many tests look for
+# *-*-linux*, which x86_64-linux-gnu isn't.
+machine=$(/src/config.sub "$triplet")
 
 # Unless told to link statically, the tests link programs to the package's C
 # library, which is newer than Debian's. So it has to be the container's too.
@@ -30,6 +33,10 @@ if [ "$(id -u)" = 0 ]; then
   # Where this C library looks for its conversion tables (iconv).
   mkdir -p /usr/lib64 && ln -s "$lib/gconv" /usr/lib64/gconv
   mkdir -p /work && chown tester:tester /work /out
+  # Some tests ask this file of GCC's build folder what the assembler and the
+  # linker can do. Ours can do all of it; if not, those tests would fail.
+  grep -A25 'auto-host.h' /src/gcc/testsuite/lib/target-supports.exp |
+    grep -oE '\b(HAVE|ENABLE)_[A-Z0-9_]+ == 0' | sed 's/^/#define /; s/ == 0/ 1/' | sort -u >/auto-host.h
   # Some tests check that a file can't be read, which root always can.
   exec setpriv --reuid tester --regid tester --init-groups "$0" "$@"
 fi
@@ -60,10 +67,47 @@ set offload_additional_options ""
 set offload_additional_lib_paths ""
 END
 
+# For libgomp's affinity tests, from the same place.
+mkdir /work/include
+echo '#define HAVE_PTHREAD_AFFINITY_NP 1' >/work/include/config.h
+
+# glibc warns when a static program uses a function like dlopen, and the tests
+# take that for a failure. The linker's --no-warnings would hide its errors too.
+case $board in
+*-static*)
+  mkdir /work/ld
+  cat >/work/ld/ld <<'END'
+#!/usr/bin/perl
+# Runs the real linker and leaves out glibc's warning, with the line before it
+# that names the function.
+pipe(my $messages, my $to) or die;
+my $pid = fork() // die;
+if (!$pid) { open(STDERR, ">&", $to); exec "LINKER", @ARGV or exit 127 }
+close $to;
+my $where = "";
+while (<$messages>) {
+  if (/: in function `.*':$/) { print STDERR $where; $where = $_; next }
+  if (/: warning: Using '.*' in statically linked applications requires at runtime the shared libraries/) { $where = ""; next }
+  print STDERR $where, $_;
+  $where = "";
+}
+print STDERR $where;
+waitpid($pid, 0);
+exit($? >> 8 || $? & 127);
+END
+  sed -i "s#LINKER#$(/pkg/bin/gcc -print-prog-name=ld)#" /work/ld/ld
+  chmod +x /work/ld/ld
+  export COMPILER_PATH=/work/ld
+  [ "$(/pkg/bin/gcc -print-prog-name=ld)" = /work/ld/ld ]
+  ;;
+esac
+
 # The package's linker is static and can't load GCC's plug-in for link-time
 # optimization (-flto). GCC also works without it, so that is what gets tested.
 options=()
-[ "$tool" != libgomp ] || options=(--tool_opts -fno-use-linker-plugin)
+[ "$tool" != libgomp ] || { options=(--tool_opts -fno-use-linker-plugin); export CPATH=/work/include; }
+# As GCC's own build does: functions a test only declares may stay undefined.
+[ "$tool" != libstdc++ ] || export CXXFLAGS="-g -O2 -ffunction-sections -fdata-sections -Wl,--gc-sections"
 
 pids=()
 for ((n = 1; n <= jobs; n++)); do
@@ -72,9 +116,9 @@ for ((n = 1; n <= jobs; n++)); do
 set tmpdir "/work/$n"
 set objdir "/work/$n"
 set srcdir "$tests"
-set build_triplet $triplet
-set host_triplet $triplet
-set target_triplet $triplet
+set build_triplet $machine
+set host_triplet $machine
+set target_triplet $machine
 set target_alias $triplet
 set CFLAGS ""
 set CXXFLAGS ""
