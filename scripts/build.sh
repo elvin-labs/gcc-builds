@@ -19,8 +19,8 @@ jobs=${JOBS:-$(nproc)}
 deadline=${DEADLINE:-$(($(date +%s) + 335 * 60))}
 
 case $(uname -m) in
-x86_64) arch=amd64 linux_arch=x86 ;;
-aarch64) arch=arm64 linux_arch=arm64 ;;
+x86_64) arch=amd64 linux_arch=x86 gcc_options=() ;;
+aarch64) arch=arm64 linux_arch=arm64 gcc_options=(--enable-fix-cortex-a53-843419) ;;
 *) echo "unsupported machine: $(uname -m)" >&2; exit 1 ;;
 esac
 target=$(uname -m)-linux-gnu
@@ -127,6 +127,9 @@ do_libiconv() {
 #
 # --with-libiconv-*: GCC passes these only to the compiler, not to the
 # libraries for its users' programs.
+#
+# --enable-fix-cortex-a53-843419 (arm64), as in Debian: GNU ld avoids a pair of
+# instructions that early Cortex-A53 processors can get wrong. mold ignores it.
 do_gcc_configure() {
   rm -rf /build/gcc && mkdir -p /build/gcc && cd /build/gcc
   "$src/gcc/configure" --prefix=$prefix --with-sysroot=$sysroot "${triplet[@]}" \
@@ -139,7 +142,7 @@ do_gcc_configure() {
     --disable-libsanitizer --disable-libvtv --disable-libssp \
     --with-libstdcxx-zoneinfo=static --without-zstd \
     --with-libiconv-prefix=/build/libiconv --with-libiconv-type=static \
-    --with-pkgversion="unofficial build, github.com/elvin-labs/gcc-builds"
+    --with-pkgversion="unofficial build, github.com/elvin-labs/gcc-builds" "${gcc_options[@]}"
 }
 
 watch_stages() {

@@ -45,6 +45,8 @@ gh attestation verify gcc-16.2.0-DATE-amd64.tar.gz -R elvin-labs/gcc-builds
   conversion tables of glibc 2.44 on the system: with older ones it can crash.
 - Built tuned (`profiledbootstrap` with `bootstrap-lto-lean`): the compiler is
   first trained on real code, which makes it faster.
+- arm64: GNU ld, the linker in the package, avoids a pair of instructions that
+  early Cortex-A53 processors can get wrong, as on Debian. mold doesn't.
 - Left out: other languages, 32-bit programs, the sanitizers, compiler
   plug-ins, translated messages, and the shared libstdc++.
 - Link-time optimization (`-flto`) works without GCC's linker plug-in, which a

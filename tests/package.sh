@@ -41,6 +41,10 @@ for file in libc.a libm.a libpthread.a crt1.o libgcc.a libgcc_eh.a libstdc++.a l
   *) [ "$(uname -m)$file" = aarch64libquadmath.a ] || { echo "FAIL no $file"; fail=1; } ;;
   esac
 done
+case $(uname -m):$(gcc -### -x c /dev/null 2>&1) in
+aarch64:*--fix-cortex-a53-843419* | x86_64:*) ;;
+*) echo "FAIL no workaround for Cortex-A53 by default"; fail=1 ;;
+esac
 [ -s "$pkg/sysroot/usr/lib/locale/C.utf8/LC_CTYPE" ] || { echo "FAIL no C.UTF-8 locale"; fail=1; }
 
 gcc --version | head -1
