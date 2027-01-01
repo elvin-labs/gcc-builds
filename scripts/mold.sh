@@ -4,13 +4,13 @@
 # a static program can't load GCC's LTO plug-in; this package doesn't need that.
 #
 #   /src  the archive fetch.sh downloaded, /repo  this repository (both read-only)
-#   /out  the result
+#   /out  the result, an archive that is the same for every build
 set -Eeuo pipefail
 
 version=$(awk '$1 == "mold" { print $2 }' /repo/pins/mold-*.txt)
 case $(uname -m) in
-x86_64) feature=x86_64 ;;
-aarch64) feature=arm64 ;;
+x86_64) feature=x86_64 arch=amd64 ;;
+aarch64) feature=arm64 arch=arm64 ;;
 esac
 host=$(rustc -vV | sed -n 's/^host: //p')
 # Use the Rust of the image, not the newest one mold would download.
@@ -24,7 +24,7 @@ cargo vendor --locked "$PWD/.vendor" >/tmp/vendor.toml
 cargo build --release --frozen --config /tmp/vendor.toml --target "$host" \
   --package mold --no-default-features --features "$feature"
 
-out=/out/mold
+out=/tmp/result/mold
 mkdir -p $out/bin $out/share/licenses
 install -m 755 "target/$host/release/mold" $out/bin/mold
 strip $out/bin/mold
@@ -37,7 +37,8 @@ cargo tree --frozen --config /tmp/vendor.toml --target "$host" --package mold --
     [ -d ".vendor/$crate" ] || continue
     {
       sed -n '/^license/p' ".vendor/$crate/Cargo.toml"
-      find ".vendor/$crate" -type f \( -iname 'LICEN[SC]E*' -o -iname 'COPYING*' \) -print -exec cat {} \;
+      find ".vendor/$crate" -type f \( -iname 'LICEN[SC]E*' -o -iname 'COPYING*' \) | LC_ALL=C sort |
+        while IFS= read -r file; do echo "$file" && cat "$file"; done
     } >"$out/share/licenses/$crate"
   done
 if grep -q INTERP <<<"$(readelf -lW $out/bin/mold)"; then
@@ -46,3 +47,8 @@ if grep -q INTERP <<<"$(readelf -lW $out/bin/mold)"; then
 fi
 $out/bin/mold --version
 ls -l $out/bin $out/share/licenses
+
+name=mold-$version${RELEASE:+-$RELEASE}-$arch.tar.gz
+tar -C /tmp/result --sort=name --owner=0 --group=0 --numeric-owner \
+  --mtime="@$(stat -c %Y Cargo.toml)" -cf - mold | gzip -9n >"/out/$name"
+(cd /out && sha256sum "$name" | tee "$name.sha256")
