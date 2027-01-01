@@ -6,6 +6,7 @@
 #   /repo   this repository (read-only)
 #   /build  scratch space, /pkg the result, /out archive and logs
 #
+# RELEASE, if set, goes into the archive's name.
 # DEADLINE (seconds since 1970) stops the build by itself, so that the logs
 # survive a CI time limit. Finished steps are not repeated on the next run.
 set -Eeuo pipefail
@@ -251,7 +252,7 @@ do_check() { /repo/tests/package.sh $prefix && /repo/tests/programs.sh $prefix /
 
 do_pack() {
   local name
-  name=gcc-$(version gcc)-$arch
+  name=gcc-$(version gcc)${RELEASE:+-$RELEASE}-$arch
   tar -C / --sort=name --owner=0 --group=0 --numeric-owner \
     --mtime="@$(stat -c %Y "$src/gcc/gcc/BASE-VER")" -cf - pkg | gzip -9n >"/out/$name.tar.gz"
   (cd /out && sha256sum "$name.tar.gz" | tee "$name.tar.gz.sha256")

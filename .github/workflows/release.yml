@@ -1,0 +1,78 @@
+name: release
+
+# Builds both versions of GCC, tests exactly these files, among others with
+# GCC's whole test suite, and only if nothing is wrong prepares a release. It
+# stays a draft, which nobody else can see, until a person publishes it.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Name of the release, a date such as 20270101
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      RELEASE: ${{ inputs.release }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          [[ $RELEASE =~ ^20[0-9]{6}$ ]]
+          [ "$GITHUB_REF" = refs/heads/main ]
+          # A release never changes: a new build needs a new name.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE" --silent; then
+            echo "release $RELEASE exists already" >&2
+            exit 1
+          fi
+
+  build:
+    needs: check
+    uses: ./.github/workflows/trial.yml
+    with:
+      release: ${{ inputs.release }}
+
+  testsuite:
+    needs: build
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/testsuite.yml
+    with:
+      run: ${{ github.run_id }}
+
+  # Nothing that was downloaded runs here, because only this job may write.
+  draft:
+    needs: [build, testsuite]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      RELEASE: ${{ inputs.release }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{gcc-*-amd64,gcc-*-arm64,mold-*,sources}'
+          path: parts
+      - run: scripts/release.sh parts files "$RELEASE" >notes.md
+      # Says which workflow run and which commit these files come from. Anyone
+      # can check it: gh attestation verify FILE -R elvin-labs/gcc-builds
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: files/SHA256SUMS
+      - run: |
+          gh release create "$RELEASE" files/* --draft --target "$GITHUB_SHA" \
+            --title "$RELEASE" --notes-file notes.md
+          gh release view "$RELEASE" --json isDraft,assets --jq '.isDraft, (.assets[] | "\(.size) \(.name)")'

@@ -8,8 +8,9 @@ and linker, the C library and the Linux headers.
 Software Foundation or any Linux distribution, and none of them supports or
 endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
 
-**Status: a trial.** There are no releases yet. Test builds are attached to the
-[workflow runs](../../actions) and deleted after two weeks.
+Finished builds are on the [releases page](../../releases). The files of a
+release never change; a fix comes as a new release. Test builds are attached to
+the [workflow runs](../../actions) and deleted after two weeks.
 
 ## What is in a build
 
@@ -24,7 +25,15 @@ endorses them.** For GCC itself, go to <https://gcc.gnu.org/>.
 For amd64 and arm64. The folder must be at `/pkg`:
 
 ```sh
+sudo tar -C / -xzf gcc-16.2.0-DATE-amd64.tar.gz
 /pkg/bin/g++ -O2 -static -o hello hello.cpp
+```
+
+To check that a downloaded file was built by this repository's workflow, and
+from which commit:
+
+```sh
+gh attestation verify gcc-16.2.0-DATE-amd64.tar.gz -R elvin-labs/gcc-builds
 ```
 
 - The compiler is statically linked: it needs no library of the system it runs
@@ -63,7 +72,11 @@ For amd64 and arm64. The folder must be at `/pkg`:
    comparing with Debian's packages of the same versions.
 
 [`scripts/mold.sh`](scripts/mold.sh) builds [mold](https://github.com/rui314/mold),
-a faster linker, for the comparison.
+a faster linker, as one static program. To use it, add `-fuse-ld=mold` and
+`-B` with the folder that holds its `ld.mold`.
+
+The workflow [`release.yml`](.github/workflows/release.yml) does all of this in
+one go and prepares a release only if every step passed. A person publishes it.
 
 On your own computer (needs Docker, about 15 GB of disk and some hours):
 
@@ -92,5 +105,6 @@ such a program on.
 Each build holds all licence texts in `share/licenses`, and `SOURCES.txt` names
 the exact files it was made from.
 
-Every workflow run that offers a compiler also offers the exact source archives
-and these scripts, as the artifact `sources`.
+Every release holds the exact source archives and these scripts in one file,
+`sources-DATE.tar`. Every workflow run that offers a compiler offers them too, as
+the artifact `sources`.
